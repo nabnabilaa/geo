@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoCNIT - Cell Network Intelligence Tool</title>
+
+    <!-- Favicon (prevent 404) -->
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗺️</text></svg>">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Icons (Local) -->
+    <script src="assets/js/lucide.min.js?v=1.0"></script>
+
+    <!-- SheetJS (Local) -->
+    <script src="assets/js/xlsx.full.min.js?v=1.0"></script>
+
+    <!-- Leaflet Maps (Local) -->
+    <link rel="stylesheet" href="assets/css/leaflet.min.css?v=1.0" />
+    <script src="assets/js/leaflet.min.js?v=1.0"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(251, 191, 36, 0.2);
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            z-index: 1;
+            background: #0f172a;
+        }
+
+        .leaflet-popup-content-wrapper {
+            border-radius: 0.5rem;
+            padding: 0;
+        }
+
+        .leaflet-popup-content {
+            margin: 0;
+            width: 280px !important;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #fbbf24;
+            border-radius: 10px;
+        }
+
+        /* Responsive Sidebar */
+        @media (max-width: 768px) {
+            aside {
+                position: absolute !important;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                z-index: 50 !important;
+                transform: translateX(-100%);
+                transition: transform 0.3s ease-in-out;
+                box-shadow: 4px 0 20px rgba(0, 0, 0, 0.5);
+            }
+
+            aside.show {
+                transform: translateX(0);
+            }
+
+            .leaflet-popup-content {
+                width: 240px !important;
+            }
+        }
+
+        /* Font Scaling for Mobile */
+        @media (max-width: 640px) {
+            h1 {
+                font-size: 1.25rem !important;
+            }
+
+            .text-2xl {
+                font-size: 1.25rem !important;
+            }
+
+            .text-xl {
+                font-size: 1.125rem !important;
+            }
+
+            .text-lg {
+                font-size: 1rem !important;
+            }
+
+            .text-base {
+                font-size: 0.875rem !important;
+            }
+        }
+
+        /* Additional Mobile Optimizations */
+        @media (max-width: 768px) {
+            aside {
+                width: 85% !important;
+                max-width: 320px;
+            }
+
+            /* Compact header */
+            header {
+                height: 4rem !important;
+                padding-left: 0.75rem !important;
+                padding-right: 0.75rem !important;
+            }
+        }
+
+        @media (max-width: 640px) {
+
+            /* Even smaller fonts */
+            h1 {
+                font-size: 1.125rem !important;
+            }
+
+            .text-2xl {
+                font-size: 1.125rem !important;
+            }
+
+            .text-sm {
+                font-size: 0.75rem !important;
+            }
+
+            .text-xs {
+                font-size: 0.6875rem !important;
+            }
+
+            /* Compact stats */
+            aside>div:first-of-type {
+                padding: 0.75rem !important;
+                gap: 0.5rem !important;
+            }
+
+            aside>div:first-of-type>div {
+                padding: 0.5rem 0.75rem !important;
+            }
+
+            /* Smaller data cards */
+            #unmappedList>div {
+                padding: 0.75rem !important;
+            }
+        }
+    </style>
+</head>
+
+<body class="h-screen overflow-hidden flex flex-col">
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-20 right-4 z-[2000] space-y-2"></div>
+
+    <!-- Navbar -->
+    <header
+        class="h-20 bg-gradient-to-r from-slate-900 to-blue-950 border-b-2 border-yellow-600/40 flex items-center justify-between px-4 md:px-6 z-20 shadow-xl shadow-yellow-600/20 shrink-0">
+
+        <!-- Hamburger Menu (Mobile Only) -->
+        <button onclick="toggleSidebar()" class="md:hidden text-yellow-400 hover:text-yellow-300 p-2 -ml-2">
+            <i data-lucide="menu" class="w-6 h-6"></i>
+        </button>
+
+        <div class="flex items-center gap-3 md:gap-4">
+            <div
+                class="bg-gradient-to-br from-yellow-500 to-yellow-600 p-1.5 md:p-2 rounded-xl shadow-xl shadow-yellow-500/50 border-2 border-yellow-400">
+                <img src="logo.png" alt="LOGO" class="w-8 h-8 md:w-10 md:h-10 object-contain">
+            </div>
+            <div>
+                <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">GeoCNIT</h1>
+                <p class="text-[9px] md:text-[10px] text-yellow-500 font-semibold uppercase tracking-wider mt-0.5">Cell
+                    Network
+                    Intelligence Tool</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <button onclick="clearCache()" class="text-xs text-slate-500 hover:text-red-400 transition mr-2"
+                title="Reset Cache">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+
+            <button onclick="openApiModal()"
+                class="group flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800 border border-yellow-600/50 hover:border-yellow-500 transition shadow-lg shadow-yellow-600/10">
+                <div id="apiIndicator" class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
+                <span id="apiKeyText" class="text-xs font-semibold text-slate-300">Setup API</span>
+            </button>
+
+            <div
+                class="hidden lg:flex items-center gap-2 bg-yellow-900/20 border border-yellow-600/30 rounded-lg px-3 py-2 text-xs text-yellow-400">
+                <i data-lucide="info" class="w-4 h-4 shrink-0"></i>
+                <span class="font-medium">Excel harus punya kolom <span
+                        class="font-bold mono">510.MNC.LAC.CID</span></span>
+            </div>
+
+            <label
+                class="cursor-pointer bg-gradient-to-r from-blue-700 to-blue-800 hover:from-blue-600 hover:to-blue-700 text-white px-3 md:px-5 py-2.5 rounded-xl text-base font-bold transition flex items-center gap-2.5 shadow-xl shadow-blue-600/40 active:scale-95 border-2 border-blue-500/60"
+                title="Format: pastikan ada kolom 510.MNC.LAC.CID">
+                <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                <span class="hidden md:inline">Import Data</span>
+                <input type="file" id="excelInput" accept=".xlsx, .xls, .csv" class="hidden">
+            </label>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="flex-1 flex relative overflow-hidden">
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="w-96 bg-slate-900 border-r border-slate-800 flex flex-col z-10 shrink-0 shadow-2xl">
+            <!-- Stats -->
+            <div
+                class="p-5 grid grid-cols-2 gap-4 border-b-2 border-slate-800 bg-gradient-to-br from-slate-900 to-slate-800">
+                <div
+                    class="bg-gradient-to-br from-slate-800 to-slate-700 p-4 rounded-2xl border-2 border-slate-600/50 shadow-lg hover:scale-105 transition-transform duration-300">
+                    <span class="text-xs text-slate-400 uppercase font-bold tracking-wider">Total Data</span>
+                    <div id="statTotal" class="text-3xl font-bold text-white mono mt-2">0</div>
+                </div>
+                <div
+                    class="bg-gradient-to-br from-green-900/30 to-green-800/20 p-4 rounded-2xl border-2 border-green-600/40 shadow-lg hover:scale-105 transition-transform duration-300">
+                    <span class="text-xs text-green-400 uppercase font-bold tracking-wider">Resolved</span>
+                    <div id="statApiSuccess" class="text-3xl font-bold text-green-400 mono mt-2">0</div>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="p-4 space-y-3 border-b border-slate-800 bg-slate-800/20">
+                <div id="processingState" class="hidden mb-2">
+                    <div class="flex justify-between text-xs text-slate-300 mb-1 font-medium">
+                        <span id="progressText">Connecting...</span>
+                        <span id="progressPercent" class="mono text-yellow-400">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                        <div id="progressBar" class="bg-yellow-500 h-full rounded-full transition-all duration-300"
+                            style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <button id="btnResolveAll" onclick="resolveAllLocations()"
+                    class="hidden w-full bg-gradient-to-r from-yellow-600 to-yellow-500 hover:from-yellow-500 hover:to-yellow-400 text-slate-900 font-bold py-3 px-4 rounded-xl shadow-lg shadow-yellow-600/40 transition flex items-center justify-center gap-2 border border-yellow-400">
+                    <i data-lucide="zap" class="w-4 h-4"></i> Start Processing
+                </button>
+
+                <button id="btnDownload" onclick="downloadExcel()"
+                    class="hidden w-full bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-green-600/30 transition flex items-center justify-center gap-2 border border-green-400/50">
+                    <i data-lucide="download" class="w-4 h-4"></i> Export Excel
+                </button>
+            </div>
+
+            <!-- List -->
+            <div class="flex-1 overflow-hidden flex flex-col bg-slate-900">
+                <div
+                    class="px-4 py-2 bg-slate-800/50 text-[10px] uppercase font-bold text-slate-400 border-b border-slate-800 flex justify-between">
+                    <span>Data Log</span>
+                    <span id="queueCount">0 Items</span>
+                </div>
+                <div id="unmappedList" class="flex-1 overflow-y-auto p-0 scroll-smooth">
+                    <div
+                        class="h-full flex flex-col items-center justify-center text-slate-600 p-8 text-center opacity-60">
+                        <i data-lucide="file-spreadsheet" class="w-10 h-10 mb-2 stroke-1"></i>
+                        <p class="text-xs font-medium">No Data Loaded</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Map -->
+        <main class="flex-1 relative bg-slate-900">
+            <div id="map"></div>
+            <div id="mapLegend"
+                class="absolute bottom-6 left-6 z-[1000] glass-panel p-4 rounded-xl border border-slate-600/30 shadow-2xl transition-opacity duration-300">
+                <h4 class="text-[10px] font-bold text-slate-300 uppercase tracking-wider mb-2">Legend</h4>
+                <div class="space-y-2">
+                    <div class="flex items-center gap-2.5"><span
+                            class="w-3 h-3 rounded-full bg-blue-700 border border-blue-400"></span><span
+                            class="text-xs text-slate-200">Existing GPS</span></div>
+                    <div class="flex items-center gap-2.5"><span
+                            class="w-3 h-3 rounded-full bg-green-500 border border-green-300"></span><span
+                            class="text-xs text-slate-200">Resolved via API</span></div>
+                    <div class="flex items-center gap-2.5"><span
+                            class="w-3 h-3 rounded-full bg-yellow-500 border border-yellow-300"></span><span
+                            class="text-xs text-slate-200">From Cache</span></div>
+                </div>
+        </main>
+    </div>
+
+    <!-- API Modal -->
+    <div id="apiModal"
+        class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 hidden">
+        <div class="glass-panel max-w-sm w-full rounded-2xl p-6 shadow-2xl border border-slate-600 bg-slate-900">
+            <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                <i data-lucide="shield-check" class="text-yellow-500 w-5 h-5"></i> Connectivity Doctor
+            </h2>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 mb-1.5 uppercase">API Token
+                        (UnwiredLabs)</label>
+                    <input type="text" id="inputApiKey"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-xl p-3 text-white mono text-xs focus:border-yellow-500 outline-none transition"
+                        placeholder="pk.xxxxxxxx">
+                </div>
+
+                <div id="connectionStatus"
+                    class="p-3 rounded-xl text-xs font-mono bg-slate-800 border border-slate-700 text-slate-400 min-h-[60px]">
+                    Status: Menunggu Tes...
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="testConnection()"
+                        class="w-full bg-gradient-to-r from-blue-700 to-blue-800 hover:from-blue-600 hover:to-blue-700 text-white py-3 rounded-xl text-xs font-bold transition border border-blue-500/50">
+                        <i data-lucide="wifi" class="w-3 h-3 inline mr-1"></i> Tes Koneksi
+                    </button>
+                    <button onclick="saveApiKey()"
+                        class="w-full bg-gradient-to-r from-yellow-600 to-yellow-500 hover:from-yellow-500 hover:to-yellow-400 text-slate-900 py-3 rounded-xl text-xs font-bold transition border border-yellow-400">
+                        Simpan
+                    </button>
+                </div>
+            </div>
+            <button onclick="document.getElementById('apiModal').classList.add('hidden')"
+                class="absolute top-4 right-4 text-slate-400 hover:text-white"><i data-lucide="x"
+                    class="w-5 h-5"></i></button>
+        </div>
+    </div>
+
+    <!-- Completion Modal (Custom) -->
+    <div id="completionModal"
+        class="fixed inset-0 z-[1001] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 hidden">
+        <div
+            class="glass-panel max-w-md w-full rounded-2xl p-8 shadow-2xl border-2 border-green-600/50 bg-gradient-to-br from-slate-900 to-green-900/20 animate-in zoom-in duration-300">
+            <div class="text-center">
+                <!-- Success Icon -->
+                <div
+                    class="mx-auto w-20 h-20 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center mb-6 shadow-xl shadow-green-500/50 animate-pulse">
+                    <i data-lucide="check-circle" class="w-12 h-12 text-white"></i>
+                </div>
+
+                <!-- Title -->
+                <h2 class="text-2xl font-bold text-white mb-2">Processing Complete!</h2>
+                <p class="text-slate-300 text-sm mb-6">Semua data berhasil diproses</p>
+
+                <!-- Stats -->
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
+                        <div class="text-green-400 text-3xl font-bold mono" id="modalSuccess">0</div>
+                        <div class="text-slate-400 text-xs uppercase font-semibold mt-1">Berhasil</div>
+                    </div>
+                    <div class="bg-slate-800/50 p-4 rounded-xl border border-slate-700">
+                        <div class="text-yellow-400 text-3xl font-bold mono" id="modalFailed">0</div>
+                        <div class="text-slate-400 text-xs uppercase font-semibold mt-1">Gagal</div>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="closeCompletionModal()"
+                        class="bg-slate-700 hover:bg-slate-600 text-white py-3 px-4 rounded-xl font-bold transition text-sm">
+                        Tutup
+                    </button>
+                    <button onclick="closeCompletionModal(); downloadExcel();"
+                        class="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white py-3 px-4 rounded-xl font-bold transition text-sm shadow-lg shadow-green-600/30 border border-green-400/50">
+                        <i data-lucide="download" class="w-4 h-4 inline mr-1"></i> Export
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmModal"
+        class="fixed inset-0 z-[1001] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 hidden">
+        <div
+            class="glass-panel max-w-md w-full rounded-2xl p-8 shadow-2xl border-2 border-red-600/50 bg-gradient-to-br from-slate-900 to-red-900/20">
+            <div class="text-center">
+                <!-- Warning Icon -->
+                <div
+                    class="mx-auto w-20 h-20 bg-gradient-to-br from-red-500 to-red-600 rounded-full flex items-center justify-center mb-6 shadow-xl shadow-red-500/50">
+                    <i data-lucide="alert-triangle" class="w-12 h-12 text-white"></i>
+                </div>
+
+                <!-- Message -->
+                <h2 class="text-2xl font-bold text-white mb-2" id="confirmTitle">Confirm Action</h2>
+                <p class="text-slate-300 text-sm mb-6" id="confirmMessage"></p>
+
+                <!-- Actions -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="cancelConfirm()"
+                        class="bg-slate-700 hover:bg-slate-600 text-white py-3 px-4 rounded-xl font-bold transition text-sm">
+                        Batal
+                    </button>
+                    <button onclick="acceptConfirm()"
+                        class="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white py-3 px-4 rounded-xl font-bold transition text-sm shadow-lg shadow-red-600/30 border border-red-400/50">
+                        Ya, Hapus
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+
+
+        // --- MAP SETUP ---
+        const map = L.map('map', { zoomControl: false }).setView([-2.5489, 118.0149], 5);
+        L.control.zoom({ position: 'topright' }).addTo(map);
+
+        const googleStreets = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'] }).addTo(map);
+        const googleHybrid = L.tileLayer('https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', { maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'] });
+        L.control.layers({ "Streets": googleStreets, "Satellite": googleHybrid }, null, { position: 'bottomright' }).addTo(map);
+
+        let markersLayer = L.layerGroup().addTo(map);
+
+        // --- STATE ---
+        const APP_VERSION = '1.0.0'; // App version for cache/localStorage management
+
+        let appState = {
+            apiKey: localStorage.getItem('unwired_token') || '',
+            activeProxyIndex: -1, // -1 means not determined yet
+            allData: [], unmappedData: [],
+            stats: { total: 0, mapped: 0, success: 0, fail: 0 },
+            cache: JSON.parse(localStorage.getItem('cnit_cache') || '{}')
+        };
+
+        // Clear old localStorage data if version mismatch
+        const savedVersion = localStorage.getItem('app_version');
+        if (savedVersion !== APP_VERSION) {
+            console.log('Version mismatch - clearing old data');
+            localStorage.removeItem('cnit_appdata');
+            localStorage.removeItem('cnit_cache');
+            localStorage.setItem('app_version', APP_VERSION);
+            appState.cache = {};
+        }
+
+        // --- PROXY STRATEGIES (The Core Logic) - PRODUCTION READY ---
+        const PROXIES = [
+            // 1. AllOrigins (Most Reliable for Production)
+            {
+                name: "Jalur A (Stable)", type: 'GET_ALLORIGINS', url: (t, payload) => {
+                    const params = new URLSearchParams({
+                        token: payload.token, radio: payload.radio, mcc: payload.mcc,
+                        mnc: payload.mnc, lac: payload.cells[0].lac, cid: payload.cells[0].cid, address: 1
+                    });
+                    return `https://api.allorigins.win/get?url=${encodeURIComponent(t + '?' + params.toString())}`;
+                }
+            },
+            // 2. CORS Proxy - Fast Backup
+            { name: "Jalur B (Fast)", type: 'POST', url: (t) => `https://corsproxy.io/?${encodeURIComponent(t)}` },
+            // 3. Direct POST with no-cors (fallback, limited data)
+            { name: "Jalur C (Direct)", type: 'DIRECT', url: (t) => t }
+        ];
+
+        // --- INITIALIZATION (After all variables declared) ---
+        if (appState.apiKey) {
+            document.getElementById('inputApiKey').value = appState.apiKey;
+            updateApiStatus(true);
+        }
+        restoreDataState(); // Restore saved data from previous session
+
+        // --- API MODAL ---
+
+
+        function openApiModal() {
+            document.getElementById('apiModal').classList.remove('hidden');
+            if (appState.activeProxyIndex !== -1) {
+                const statusDiv = document.getElementById('connectionStatus');
+                statusDiv.innerHTML = `✅ Terhubung via: ${PROXIES[appState.activeProxyIndex].name}`;
+                statusDiv.className = "p-3 rounded-xl text-xs font-mono bg-green-900/30 text-green-400 border border-green-500/30";
+            }
+        }
+
+        async function testConnection() {
+            const key = document.getElementById('inputApiKey').value.trim();
+            const statusDiv = document.getElementById('connectionStatus');
+            if (!key) return showToast('Masukkan token!', 'error');
+
+            statusDiv.className = 'bg-slate-800 text-slate-300 p-3 rounded-xl text-xs font-mono';
+            statusDiv.innerHTML = "Mendiagnosa Jalur Koneksi...";
+
+            const targetUrl = "https://us1.unwiredlabs.com/v2/process.php";
+            // Test Payload (Jakarta)
+            const payload = { token: key, radio: "lte", mcc: 510, mnc: 10, cells: [{ lac: 100, cid: 200 }], address: 1 };
+
+            let bestIndex = -1;
+
+            for (let i = 0; i < PROXIES.length; i++) {
+                const strat = PROXIES[i];
+                statusDiv.innerHTML += `<br>⏳ Coba ${strat.name}...`;
+
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout for reliability
+
+                    let res;
+                    if (strat.type === 'GET_ALLORIGINS') {
+                        const finalUrl = strat.url(targetUrl, payload);
+                        res = await fetch(finalUrl, { signal: controller.signal });
+                        if (res.ok) {
+                            const wrapper = await res.json();
+                            if (!wrapper.contents) throw new Error("Invalid Response");
+                            const data = JSON.parse(wrapper.contents);
+                            if (data.status === 'error') {
+                                if (data.message && data.message.includes("token")) throw new Error("Token Invalid/Expired");
+                                throw new Error(data.message || "API Error");
+                            }
+                        }
+                    } else if (strat.type === 'DIRECT') {
+                        const finalUrl = strat.url(targetUrl);
+                        res = await fetch(finalUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload),
+                            signal: controller.signal,
+                            mode: 'cors'
+                        });
+                        // Direct mode might fail due to CORS, but we try anyway
+                        if (!res.ok && res.type === 'opaque') {
+                            throw new Error("CORS Blocked");
+                        }
+                    } else {
+                        const finalUrl = strat.url(targetUrl);
+                        res = await fetch(finalUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload),
+                            signal: controller.signal
+                        });
+                    }
+                    clearTimeout(timeoutId);
+
+                    if (res && res.ok) {
+                        statusDiv.innerHTML += ` <span class="text-green-400">✓ OK</span>`;
+                        bestIndex = i;
+                        break; // Stop at first working proxy
+                    } else {
+                        throw new Error(res ? `HTTP ${res.status}` : "No Response");
+                    }
+                } catch (e) {
+                    let errorMsg = e.name === 'AbortError' ? 'Timeout' :
+                        e.message.includes("token") ? 'Bad Token' :
+                            e.message.includes("CORS") ? 'CORS Block' : 'Failed';
+                    statusDiv.innerHTML += ` <span class="text-red-400">✗ ${errorMsg}</span>`;
+                }
+            }
+
+            if (bestIndex !== -1) {
+                appState.activeProxyIndex = bestIndex;
+                statusDiv.className = "p-3 rounded-xl text-xs font-mono bg-green-900/30 text-green-400 border border-green-500/30 mt-2";
+                statusDiv.innerHTML = `✅ <b>KONEKSI SUKSES!</b><br>Menggunakan: ${PROXIES[bestIndex].name}<br>Token Valid. Silakan Simpan.`;
+            } else {
+                statusDiv.className = "p-3 rounded-xl text-xs font-mono bg-red-900/30 text-red-400 border border-red-500/30 mt-2";
+                statusDiv.innerHTML = `❌ <b>SEMUA JALUR GAGAL.</b><br>Cek Token atau Jaringan Internet Anda.`;
+            }
+        }
+
+        function saveApiKey() {
+            const key = document.getElementById('inputApiKey').value.trim();
+            if (key) {
+                localStorage.setItem('unwired_token', key);
+                appState.apiKey = key;
+                if (appState.activeProxyIndex === -1) showToast('PERINGATAN: Anda belum melakukan Tes Koneksi. Proses mungkin gagal.', 'warning');
+                document.getElementById('apiModal').classList.add('hidden');
+                updateApiStatus(true);
+                checkReadyState();
+            }
+        }
+
+        function updateApiStatus(active) {
+            const ind = document.getElementById('apiIndicator');
+            const txt = document.getElementById('apiKeyText');
+            if (active) {
+                ind.className = "w-2 h-2 rounded-full bg-yellow-500 shadow-[0_0_8px_yellow]";
+                txt.innerText = "Token Ready";
+                txt.classList.add('text-yellow-400');
+            }
+        }
+
+        // --- CACHE ---
+        function getCacheKey(item) { return `${item.mcc}-${item.mnc}-${item.lac}-${item.cid}`; }
+        function saveToCache(item, data) {
+            appState.cache[getCacheKey(item)] = { lat: data.lat, lng: data.lon, address: data.address || 'Alamat tidak tersedia' };
+            localStorage.setItem('cnit_cache', JSON.stringify(appState.cache));
+        }
+        function clearCache() {
+            showConfirm('Hapus Semua Data?', 'Semua data, cache, dan progress akan dihapus permanent.', () => {
+                localStorage.removeItem('cnit_cache');
+                localStorage.removeItem('cnit_appdata');
+                appState.cache = {};
+                appState.allData = [];
+                appState.unmappedData = [];
+                appState.stats = { total: 0, mapped: 0, success: 0, fail: 0 };
+                markersLayer.clearLayers();
+                document.getElementById('unmappedList').innerHTML = '<div class="h-full flex flex-col items-center justify-center text-slate-600 p-8 text-center opacity-60"><i data-lucide="file-spreadsheet" class="w-10 h-10 mb-2 stroke-1"></i><p class="text-xs font-medium">No Data Loaded</p></div>';
+                updateStatsUI();
+                document.getElementById('btnResolveAll').classList.add('hidden');
+                document.getElementById('btnDownload').classList.add('hidden');
+                lucide.createIcons();
+                showToast('Semua data berhasil dihapus', 'success');
+            });
+        }
+
+        // Save app state to localStorage
+        function saveDataState() {
+            // Remove marker objects (circular reference) before saving
+            const cleanData = {
+                allData: appState.allData.map(item => {
+                    const { marker, ...cleanItem } = item;
+                    return cleanItem;
+                }),
+                unmappedData: appState.unmappedData.map(item => {
+                    const { marker, ...cleanItem } = item;
+                    return cleanItem;
+                }),
+                stats: appState.stats
+            };
+            localStorage.setItem('cnit_appdata', JSON.stringify(cleanData));
+        }
+
+        // Restore app state from localStorage
+        function restoreDataState() {
+            const saved = localStorage.getItem('cnit_appdata');
+            if (!saved) return;
+
+            try {
+                const state = JSON.parse(saved);
+                appState.allData = state.allData || [];
+                appState.unmappedData = state.unmappedData || [];
+                appState.stats = state.stats || { total: 0, mapped: 0, success: 0, fail: 0 };
+
+                // Restore UI
+                markersLayer.clearLayers();
+                document.getElementById('unmappedList').innerHTML = '';
+
+                appState.allData.forEach(item => {
+                    // Add markers for processed items
+                    if (item.lat && item.lng) {
+                        const color = item.status === 'mapped' ? 'blue' : item.status === 'api_success' ? 'green' : 'gold';
+                        addMarker(item, color);
+                    }
+
+                    // Render row in sidebar
+                    renderRow(item);
+                    const rowEl = document.getElementById(`row-${item.id}`);
+
+                    // Set success status for processed items
+                    if (rowEl && item.lat && item.lng) {
+                        setRowStatus(rowEl, 'success', item);
+                    }
+                });
+
+                updateStatsUI();
+                checkReadyState();
+
+                if (appState.stats.success > 0) {
+                    document.getElementById('btnDownload').classList.remove('hidden');
+                }
+
+                lucide.createIcons();
+            } catch (e) {
+                console.error('Failed to restore state:', e);
+            }
+        }
+
+        // --- EXCEL ---
+        document.getElementById('excelInput').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                parseData(XLSX.utils.sheet_to_json(sheet, { header: 1 }));
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        function parseData(rows) {
+            if (rows.length < 2) return showToast('File Kosong!', 'error');
+            markersLayer.clearLayers();
+            document.getElementById('unmappedList').innerHTML = '';
+            appState.allData = []; appState.unmappedData = [];
+            appState.stats = { total: 0, mapped: 0, success: 0, fail: 0 };
+
+            document.getElementById('btnResolveAll').classList.add('hidden');
+            document.getElementById('btnDownload').classList.add('hidden');
+
+            const header = rows[0].map(h => String(h).toLowerCase().trim());
+            const dataRows = rows.slice(1);
+            let targetCol = -1;
+            // Updated pattern to handle LAC (3-5 digits) and CID (3-9 digits)
+            const pattern = /^510\.\d{1,3}\.\d{3,5}\.\d{3,9}/;
+
+            // Find column matching pattern
+            for (let r = 0; r < Math.min(dataRows.length, 50); r++) {
+                for (let c = 0; c < dataRows[r].length; c++) {
+                    if (pattern.test(String(dataRows[r][c]))) { targetCol = c; break; }
+                }
+                if (targetCol > -1) break;
+            }
+
+            const idx = {
+                lat: header.findIndex(h => h.includes('lat') || h === 'y'),
+                lng: header.findIndex(h => h.includes('long') || h.includes('lng') || h === 'x'),
+                name: header.findIndex(h => h.includes('name') || h.includes('site'))
+            };
+
+            if (targetCol === -1) showToast('Format kolom 510.MNC.LAC.CID tidak ditemukan!', 'error');
+
+            dataRows.forEach((row, i) => {
+                if (row.length === 0) return;
+                let item = {
+                    id: i, name: idx.name > -1 ? row[idx.name] : `Site #${i + 1}`,
+                    lat: idx.lat > -1 ? parseFloat(row[idx.lat]) : null,
+                    lng: idx.lng > -1 ? parseFloat(row[idx.lng]) : null,
+                    rawId: '', mcc: 510, mnc: null, lac: null, cid: null,
+                    status: 'pending', address: '-', failReason: ''
+                };
+
+                if (targetCol > -1) {
+                    const val = String(row[targetCol]).trim();
+                    item.rawId = val;
+                    if (pattern.test(val)) {
+                        const p = val.split('.');
+                        item.mnc = parseInt(p[1]); item.lac = parseInt(p[2]); item.cid = parseInt(p[3]);
+                    }
+                }
+
+                if (item.lat && item.lng && !isNaN(item.lat)) {
+                    item.status = 'mapped'; addMarker(item, 'blue'); appState.stats.mapped++;
+                } else if (item.mnc && item.lac && item.cid) {
+                    // Check Cache
+                    const cached = appState.cache[getCacheKey(item)];
+                    if (cached) {
+                        item.lat = parseFloat(cached.lat); item.lng = parseFloat(cached.lng); item.address = cached.address;
+                        item.status = 'api_success'; addMarker(item, 'purple'); appState.stats.success++;
+                    } else {
+                        appState.unmappedData.push(item); renderRow(item);
+                    }
+                } else {
+                    item.status = 'invalid'; renderRow(item);
+                }
+                appState.allData.push(item);
+            });
+
+            updateStatsUI();
+            checkReadyState();
+            lucide.createIcons();
+            saveDataState(); // Save after import
+        }
+
+        // --- RESOLVE LOGIC ---
+        async function resolveAllLocations() {
+            if (!appState.apiKey) return showToast('Setup API dulu!', 'error');
+            if (appState.activeProxyIndex === -1) return showToast('Silakan Tes Koneksi dulu di menu API Setup', 'warning');
+
+            const queue = appState.unmappedData;
+            document.getElementById('btnResolveAll').classList.add('hidden');
+            document.getElementById('processingState').classList.remove('hidden');
+
+            const targetUrl = "https://us1.unwiredlabs.com/v2/process.php";
+            const strat = PROXIES[appState.activeProxyIndex]; // Use the proven working proxy
+
+            let processed = 0;
+            for (const item of queue) {
+                const rowEl = document.getElementById(`row-${item.id}`);
+                if (rowEl) setRowStatus(rowEl, 'loading');
+
+                const payload = {
+                    token: appState.apiKey, radio: "lte",
+                    mcc: Number(item.mcc), mnc: Number(item.mnc),
+                    cells: [{ lac: Number(item.lac), cid: Number(item.cid) }], address: 1
+                };
+
+                try {
+                    let data;
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 12000); // 12s per request
+
+                    if (strat.type === 'GET_ALLORIGINS') {
+                        const res = await fetch(strat.url(targetUrl, payload), { signal: controller.signal });
+                        clearTimeout(timeoutId);
+                        if (!res.ok) throw new Error(`Network Error: ${res.status}`);
+                        const wrapper = await res.json();
+                        if (!wrapper || !wrapper.contents) throw new Error("Invalid API Response");
+                        data = JSON.parse(wrapper.contents);
+                    } else if (strat.type === 'DIRECT') {
+                        const res = await fetch(strat.url(targetUrl), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload),
+                            signal: controller.signal,
+                            mode: 'cors'
+                        });
+                        clearTimeout(timeoutId);
+                        if (!res.ok) throw new Error(`API Error: ${res.status}`);
+                        data = await res.json();
+                    } else {
+                        const res = await fetch(strat.url(targetUrl), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload),
+                            signal: controller.signal
+                        });
+                        clearTimeout(timeoutId);
+                        if (!res.ok) throw new Error(`Proxy Error: ${res.status}`);
+                        data = await res.json();
+                    }
+
+                    // Validate response data
+                    if (!data) throw new Error("Empty Response");
+
+                    if (data.status === 'ok' && data.lat && data.lon) {
+                        item.lat = parseFloat(data.lat);
+                        item.lng = parseFloat(data.lon);
+                        item.address = data.address || "Alamat tidak tersedia";
+                        item.status = 'api_success';
+
+                        saveToCache(item, data); // Cache it!
+                        appState.stats.success++;
+                        addMarker(item, 'green');
+                        if (rowEl) setRowStatus(rowEl, 'success', item);
+                    } else {
+                        // More detailed error message
+                        let errMsg = "Not Found";
+                        if (data.status === 'error') {
+                            errMsg = data.message || "API Error";
+                            if (errMsg.toLowerCase().includes('token')) errMsg = "Token Invalid";
+                            else if (errMsg.toLowerCase().includes('balance')) errMsg = "Quota Exceeded";
+                        }
+                        throw new Error(errMsg);
+                    }
+                } catch (e) {
+                    let errorMessage = e.name === 'AbortError' ? 'Request Timeout' : e.message;
+                    item.status = 'api_fail';
+                    item.failReason = errorMessage;
+                    appState.stats.fail++;
+                    if (rowEl) setRowStatus(rowEl, 'fail', item);
+                    console.error(`Error resolving ${item.rawId}:`, e);
+                }
+
+                processed++;
+                const pct = Math.round((processed / queue.length) * 100);
+                document.getElementById('progressBar').style.width = `${pct}%`;
+                document.getElementById('progressPercent').innerText = `${pct}%`;
+                updateStatsUI();
+                await new Promise(r => setTimeout(r, 800)); // Delay
+            }
+
+            document.getElementById('processingState').classList.add('hidden');
+            document.getElementById('btnDownload').classList.remove('hidden');
+
+            // Show custom completion modal
+            showCompletionModal();
+            saveDataState();
+        }
+
+        function showCompletionModal() {
+            document.getElementById('modalSuccess').innerText = appState.stats.success;
+            document.getElementById('modalFailed').innerText = appState.stats.fail;
+            document.getElementById('completionModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeCompletionModal() {
+            document.getElementById('completionModal').classList.add('hidden');
+        }
+
+        // Toast notification system
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            const colors = {
+                success: 'from-green-600 to-green-500 border-green-400',
+                error: 'from-red-600 to-red-500 border-red-400',
+                warning: 'from-yellow-600 to-yellow-500 border-yellow-400',
+                info: 'from-blue-600 to-blue-500 border-blue-400'
+            };
+
+            const icons = {
+                success: 'check-circle',
+                error: 'x-circle',
+                warning: 'alert-triangle',
+                info: 'info'
+            };
+
+            toast.className = `bg-gradient-to-r ${colors[type]} text-white px-4 py-3 rounded-xl shadow-2xl border-2 flex items-center gap-3 min-w-[280px] animate-slide-in-right`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type]}" class="w-5 h-5 shrink-0"></i>
+                <span class="text-sm font-semibold">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // Confirmation modal system
+        let confirmCallback = null;
+
+        function showConfirm(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            document.getElementById('confirmModal').classList.remove('hidden');
+            confirmCallback = onConfirm;
+            lucide.createIcons();
+        }
+
+        function acceptConfirm() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            if (confirmCallback) {
+                confirmCallback();
+                confirmCallback = null;
+            }
+        }
+
+        function cancelConfirm() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        // --- UI HELPERS ---
+        function renderRow(item) {
+            const list = document.getElementById('unmappedList');
+            const div = document.createElement('div');
+            div.id = `row-${item.id}`;
+            div.className = "p-5 border-b-2 border-slate-800 bg-gradient-to-br from-slate-900 to-slate-800 hover:from-slate-800 hover:to-slate-700 transition-all duration-300 group";
+            div.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex-1">
+                        <div class="text-base font-bold text-white mb-1">${item.name}</div>
+                        <div class="flex items-center gap-2 text-sm text-yellow-400 font-mono bg-yellow-900/20 px-2 py-1 rounded-lg inline-block border border-yellow-600/30">
+                            <i data-lucide="radio-tower" class="w-3.5 h-3.5"></i>
+                            <span>${item.rawId}</span>
+                        </div>
+                    </div>
+                    <div class="status-badge"><span class="text-xs bg-slate-700 text-slate-400 px-3 py-1.5 rounded-lg font-semibold">Pending</span></div>
+                </div>
+                <div class="result-data hidden mt-4 space-y-3 pt-4 border-t-2 border-slate-700/50 animate-in slide-in-from-top-2">
+                    <div class="bg-slate-800/50 p-3 rounded-xl border border-slate-700">
+                        <div class="flex gap-2 items-start">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-blue-400 mt-0.5 shrink-0"></i>
+                            <div class="flex-1">
+                                <span class="block text-[10px] text-slate-500 uppercase font-bold mb-1">Alamat</span>
+                                <p class="text-sm text-slate-200 leading-relaxed address-text font-medium">...</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-gradient-to-br from-blue-900/30 to-blue-800/20 rounded-xl px-3 py-3 border-2 border-blue-700/40">
+                            <span class="block text-[10px] text-blue-400 uppercase font-bold mb-1">Latitude</span>
+                            <span class="block text-base font-mono text-white lat-val font-semibold">-</span>
+                        </div>
+                        <div class="bg-gradient-to-br from-green-900/30 to-green-800/20 rounded-xl px-3 py-3 border-2 border-green-700/40">
+                            <span class="block text-[10px] text-green-400 uppercase font-bold mb-1">Longitude</span>
+                            <span class="block text-base font-mono text-white lng-val font-semibold">-</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 pt-2">
+                        <button class="btn-app-map w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-600/30 border border-blue-500/50">
+                            <i data-lucide="crosshair" class="w-4 h-4"></i> Zoom App
+                        </button>
+                        <a href="#" target="_blank" class="btn-g-map w-full bg-gradient-to-r from-slate-700 to-slate-600 hover:from-slate-600 hover:to-slate-500 text-white py-3 rounded-xl text-sm font-bold text-center transition-all flex items-center justify-center gap-2 shadow-lg border border-slate-500/50">
+                            <i data-lucide="external-link" class="w-4 h-4"></i> G-Maps
+                        </a>
+                    </div>
+                </div>`;
+            list.appendChild(div);
+        }
+
+        function setRowStatus(el, state, item) {
+            const badge = el.querySelector('.status-badge');
+            const result = el.querySelector('.result-data');
+
+            if (state === 'loading') {
+                badge.innerHTML = `<div class="w-5 h-5 border-2 border-yellow-500 border-t-transparent rounded-full animate-spin"></div>`;
+            } else if (state === 'success') {
+                badge.innerHTML = `<span class="text-sm text-green-400 font-bold flex items-center gap-1.5"><i data-lucide="check-circle" class="w-4 h-4"></i> Found</span>`;
+                result.classList.remove('hidden');
+                result.querySelector('.address-text').textContent = item.address;
+                result.querySelector('.lat-val').textContent = item.lat.toFixed(6);
+                result.querySelector('.lng-val').textContent = item.lng.toFixed(6);
+                const appBtn = result.querySelector('.btn-app-map');
+                appBtn.onclick = () => {
+                    map.flyTo([item.lat, item.lng], 17);
+                    // Auto-open popup after zoom
+                    setTimeout(() => {
+                        if (item.marker) item.marker.openPopup();
+                    }, 500);
+                };
+                const gBtn = result.querySelector('.btn-g-map');
+                gBtn.href = `https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`;
+            } else if (state === 'fail') {
+                let color = item.failReason.includes("Not Found") ? "text-yellow-500" : "text-red-400";
+                let text = item.failReason.includes("Not Found") ? "Not Found" : "Error";
+                badge.innerHTML = `<span class="text-sm ${color} font-bold" title="${item.failReason}">${text}</span>`;
+            }
+            lucide.createIcons();
+        }
+
+        function addMarker(item, color) {
+            const colors = { 'blue': '#1e40af', 'green': '#16a34a', 'gold': '#fbbf24' };
+            const marker = L.circleMarker([item.lat, item.lng], {
+                radius: 8, fillColor: colors[color], color: "#fff", weight: 2.5, opacity: 1, fillOpacity: 0.9
+            }).addTo(map);
+
+            // Save marker reference in item for later access
+            item.marker = marker;
+
+            const gMapLink = `https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`;
+            const content = `
+                <div class="p-4 font-sans bg-gradient-to-br from-slate-50 to-white">
+                    <div class="mb-3">
+                        <h3 class="text-base font-bold text-slate-900 mb-1">${item.name}</h3>
+                        <div class="flex items-center gap-1.5 text-xs text-yellow-700 font-mono bg-yellow-50 px-2 py-1 rounded border border-yellow-200 inline-block">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/></svg>
+                            <span>${item.rawId}</span>
+                        </div>
+                    </div>
+                    <div class="bg-blue-50 border-l-4 border-blue-500 p-2.5 mb-3 rounded-r">
+                        <div class="text-[9px] text-blue-700 uppercase font-bold mb-0.5">Alamat</div>
+                        <div class="text-xs text-slate-700 leading-relaxed font-medium">${item.address || 'No Address'}</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                        <div class="bg-blue-900/10 border border-blue-200 rounded-lg p-2">
+                            <div class="text-[9px] text-blue-700 uppercase font-bold">Latitude</div>
+                            <div class="text-xs font-mono text-slate-900 font-semibold">${item.lat ? item.lat.toFixed(6) : '-'}</div>
+                        </div>
+                        <div class="bg-green-900/10 border border-green-200 rounded-lg p-2">
+                            <div class="text-[9px] text-green-700 uppercase font-bold">Longitude</div>
+                            <div class="text-xs font-mono text-slate-900 font-semibold">${item.lng ? item.lng.toFixed(6) : '-'}</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="map.flyTo([${item.lat}, ${item.lng}], 18)" class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 border border-blue-500 text-white py-2 rounded-lg text-xs font-bold transition-all shadow-md">Zoom App</button>
+                        <a href="${gMapLink}" target="_blank" class="bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-500 hover:to-slate-600 border border-slate-500 text-white py-2 rounded-lg text-xs font-bold text-center transition-all flex items-center justify-center shadow-md">G-Maps</a>
+                    </div>
+                </div>`;
+            marker.bindPopup(content, { maxWidth: 320 });
+            markersLayer.addLayer(marker);
+        }
+
+        function downloadExcel() {
+            if (appState.allData.length === 0) return;
+            const data = appState.allData.map(i => ({
+                "Name": i.name, "ID": i.rawId, "Address": i.address,
+                "Lat": i.lat, "Lng": i.lng, "Maps": i.lat ? `https://maps.google.com/?q=${i.lat},${i.lng}` : ""
+            }));
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "GeoCNIT");
+            XLSX.writeFile(wb, "GeoCNIT_Result.xlsx");
+        }
+
+        function updateStatsUI() {
+            appState.stats.total = appState.allData.length;
+            document.getElementById('statTotal').innerText = appState.stats.total;
+            document.getElementById('statApiSuccess').innerText = appState.stats.success;
+            document.getElementById('queueCount').innerText = `${appState.unmappedData.length} Items`;
+        }
+
+        function checkReadyState() {
+            const btn = document.getElementById('btnResolveAll');
+            if (appState.unmappedData.length > 0 && appState.apiKey) btn.classList.remove('hidden');
+        }
+
+        // Mobile sidebar toggle with legend control
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const legend = document.getElementById('mapLegend');
+            const isOpening = !sidebar.classList.contains('show');
+
+            sidebar.classList.toggle('show');
+
+            // Hide legend when sidebar opens on mobile, show when closes
+            if (window.innerWidth <= 768) {
+                if (isOpening) {
+                    legend.style.opacity = '0';
+                    legend.style.pointerEvents = 'none';
+                } else {
+                    legend.style.opacity = '1';
+                    legend.style.pointerEvents = 'auto';
+                }
+            }
+        }
+
+        // Close sidebar when clicking outside on mobile
+        document.addEventListener('click', function (e) {
+            const sidebar = document.getElementById('sidebar');
+            const menuBtn = e.target.closest('[onclick="toggleSidebar()"]');
+
+            if (window.innerWidth <= 768 && sidebar.classList.contains('show') && !sidebar.contains(e.target) && !menuBtn) {
+                sidebar.classList.remove('show');
+            }
+        });
+    </script>
+</body>
+
+</html>
